@@ -5,6 +5,8 @@ import UniformTypeIdentifiers
 func rate(_ value: Double?) -> String { value.map { String(format: "%.1f", $0) } ?? "–" }
 
 struct Root: View {
+  @Environment(\.colorScheme) var systemScheme
+  private let prefs = Preferences.shared
   @ObservedObject var console: Console
   var body: some View {
     let scale = min(1, max(0.5, ((NSScreen.main?.visibleFrame.height ?? 700) - 22) / 662))
@@ -13,7 +15,12 @@ struct Root: View {
         Dashboard(c: console, api: api).id(ObjectIdentifier(api))
       }
     }.frame(width: 464, height: 662).background(PanelBackground()).font(.mi(12, .medium)).tint(
-      .blue
+      prefs.tint
+    )
+    .environment(\.locale, Locale(identifier: prefs.english ? "en" : "zh-Hans"))
+    .environment(
+      \.colorScheme,
+      prefs.appearance == "system" ? systemScheme : prefs.appearance == "dark" ? .dark : .light
     )
     .scaleEffect(scale).frame(width: 464 * scale, height: 662 * scale)
   }
@@ -35,17 +42,11 @@ struct Dashboard: View {
     VStack(spacing: 11) {
       HStack(spacing: 10) {
         Brand()
-        Text("Basalt").font(.mi(19, .bold))
+        Text(login ? tr("设置", "Settings") : "Basalt").font(.mi(19, .bold))
         Spacer()
-        if c.sample != nil && !login {
-          Menu(c.sample?.model.nonempty ?? "选择模型") {
-            ForEach(data["models"].list, id: \.name) { m in
-              Button("加载 " + m.name) { control("load", m.name) }
-              if m["status"]["value"].text == "loaded" {
-                Button("卸载 " + m.name) { control("unload", m.name) }
-              }
-            }
-          }.menuStyle(.borderlessButton).frame(maxWidth: 150).lineLimit(1)
+        if !login, let model = c.sample?.model.nonempty {
+          Text(model).font(.mi(12, .medium)).foregroundStyle(.secondary)
+            .lineLimit(1).truncationMode(.middle).help(model)
         }
         if login {
           Button {
@@ -53,7 +54,7 @@ struct Dashboard: View {
           } label: {
             Image(systemName: "xmark").frame(width: 32, height: 32)
           }
-          .buttonStyle(.plain).glassControls().help("返回")
+          .buttonStyle(.plain).glassControls().help(tr("返回", "Back"))
         } else {
           HStack(spacing: 0) {
             Button {
@@ -62,24 +63,24 @@ struct Dashboard: View {
               Image(systemName: "square.and.arrow.up").frame(width: 33, height: 33).contentShape(
                 Circle())
             }
-            .help("导出本次最佳速度").disabled(c.sample == nil)
+            .help(tr("导出本次最佳速度", "Export peak speeds")).disabled(c.sample == nil)
             Button {
               c.connect()
             } label: {
               Image(systemName: "arrow.clockwise").frame(width: 33, height: 33).contentShape(
                 Circle())
-            }.help("重新连接")
+            }.help(tr("重新连接", "Reconnect"))
             Button {
               settings.toggle()
               pricing = false
             } label: {
               Image(systemName: "gearshape").frame(width: 33, height: 33).contentShape(Circle())
-            }.help("连接设置")
+            }.help(tr("连接与模型设置", "Settings"))
             Button {
               NSApp.terminate(nil)
             } label: {
               Image(systemName: "power").frame(width: 33, height: 33).contentShape(Circle())
-            }.help("退出 Basalt")
+            }.help(tr("退出 Basalt", "Quit BasaltBar"))
           }.buttonStyle(.plain).padding(2).glassControls()
         }
       }
@@ -90,7 +91,7 @@ struct Dashboard: View {
       if !error.isEmpty { Button(error + " ×") { error = "" }.lineLimit(1).foregroundStyle(ember) }
       Group {
         if login {
-          Connection(c: c) { closeLogin() }
+          Connection(c: c, control: control) { closeLogin() }
         } else if pricing {
           Pricing(api: api, totals: data["totals"]) { pricing = false }.card()
         } else if c.sample == nil {
@@ -100,10 +101,12 @@ struct Dashboard: View {
             )
             .frame(width: 78, height: 78).background(.thinMaterial, in: Circle())
             VStack(spacing: 6) {
-              Text(c.status).font(.mi(20, .bold))
+              Text(localizedStatus(c.status)).font(.mi(20, .bold))
               Text(c.endpoint).foregroundStyle(.secondary).textSelection(.enabled)
             }
-            Button("配置服务器") { settings = true }.buttonStyle(.borderedProminent).controlSize(.large)
+            Button(tr("配置服务器", "Configure server")) { settings = true }.buttonStyle(
+              .borderedProminent
+            ).controlSize(.large)
           }.padding(32).card()
         } else {
           dashboard
@@ -112,12 +115,12 @@ struct Dashboard: View {
       HStack {
         Circle().fill(c.sample == nil ? ember : jade).frame(width: 7).shadow(
           color: jade.opacity(0.4), radius: 3)
-        Text(c.status)
+        Text(localizedStatus(c.status))
         Text(c.endpoint).lineLimit(1).truncationMode(.middle).foregroundStyle(.secondary).help(
           c.endpoint)
         Spacer()
         if let s = c.sample, !login {
-          Button("\(s.requests) 次请求 · \(s.written) tokens") {
+          Button("\(s.requests) \(tr("次请求", "requests")) · \(s.written) tokens") {
             pricing.toggle()
             settings = false
           }
@@ -136,7 +139,7 @@ struct Dashboard: View {
       Text(c.sample?.model ?? "").font(.mi(18, .semibold))
       ForEach(["decode", "prefill"], id: \.self) { field in
         HStack {
-          Text(field == "decode" ? "最佳解码" : "最佳预填充")
+          Text(field == "decode" ? tr("最佳解码", "Peak decode") : tr("最佳预填充", "Peak prefill"))
           Spacer()
           Text(rate(data["best"][field]["tok_s"].number) + " tok/s").monospacedDigit()
         }.font(.mi(22, .medium))
@@ -187,12 +190,14 @@ struct Dashboard: View {
     return VStack(alignment: .leading, spacing: 9) {
       HStack {
         Image(systemName: "square.stack.3d.up").frame(width: 16).foregroundStyle(.secondary)
-        Text("运行槽位  \(c.sample?.active ?? 0) / \(c.sample?.total ?? 0)").font(.mi(13, .semibold))
+        Text(tr("运行槽位", "Slots") + "  \(c.sample?.active ?? 0) / \(c.sample?.total ?? 0)").font(
+          .mi(13, .semibold))
         Spacer()
-        Text("排队  \(c.sample?.queued ?? 0)")
+        Text(tr("排队", "Queue") + "  \(c.sample?.queued ?? 0)")
         Spacer()
-        Text("输入  \(data["totals"]["prompt"].int)").lineLimit(1).minimumScaleFactor(0.75)
-        StepControl(count: all.count, index: $slotIndex, label: "槽位")
+        Text(tr("输入  ", "Input  ") + "\(data["totals"]["prompt"].int)").lineLimit(1)
+          .minimumScaleFactor(0.75)
+        StepControl(count: all.count, index: $slotIndex, label: tr("槽位", "Slot"))
       }
       let history = data["history"]["slot_tok_s"].list
       let requests = data["requests"].list
@@ -227,7 +232,9 @@ struct Speed: View {
         Text(title).font(.mi(13, .semibold))
         Spacer()
         if live { Circle().fill(tint).frame(width: 6, height: 6).shadow(color: tint, radius: 3) }
-        Text(live ? "实时" : number == nil ? "等待" : "上次").font(.mi(11)).foregroundStyle(.secondary)
+        Text(live ? tr("实时", "Live") : number == nil ? tr("等待", "Waiting") : tr("上次", "Last")).font(
+          .mi(11)
+        ).foregroundStyle(.secondary)
       }
       HStack(alignment: .lastTextBaseline, spacing: 5) {
         Text(rate(number)).font(.mi(30, .semibold))
@@ -237,15 +244,18 @@ struct Speed: View {
         Text("tok/s").foregroundStyle(.secondary).font(.mi(11))
       }
       Chart(Array(values.enumerated()), id: \.offset) { i, v in
-        AreaMark(x: .value("采样", i), y: .value(title, v))
+        AreaMark(x: .value(tr("采样", "Sample"), i), y: .value(title, v))
           .interpolationMethod(.monotone).foregroundStyle(
             LinearGradient(
               colors: [tint.opacity(0.44), tint.opacity(0.01)], startPoint: .top, endPoint: .bottom)
           )
-        LineMark(x: .value("采样", i), y: .value(title, v)).interpolationMethod(.monotone)
-          .foregroundStyle(tint).lineStyle(StrokeStyle(lineWidth: 1.7, lineCap: .round))
+        LineMark(x: .value(tr("采样", "Sample"), i), y: .value(title, v)).interpolationMethod(
+          .monotone
+        )
+        .foregroundStyle(tint).lineStyle(StrokeStyle(lineWidth: 1.7, lineCap: .round))
         if i == values.count - 1 && live {
-          PointMark(x: .value("采样", i), y: .value(title, v)).foregroundStyle(tint).symbolSize(20)
+          PointMark(x: .value(tr("采样", "Sample"), i), y: .value(title, v)).foregroundStyle(tint)
+            .symbolSize(20)
         }
       }.chartXAxis(.hidden).chartYAxis(.hidden).chartYScale(
         domain: 0...max(1, (values.max() ?? 0) * 1.12)
@@ -269,7 +279,8 @@ struct Hardware: View {
         Text(cpu.model).font(.mi(13, .semibold)).lineLimit(1).minimumScaleFactor(0.85)
           .truncationMode(.middle).help(cpu.detail)
         Spacer(minLength: 4)
-        Text("负载  \(cpu.load)").fixedSize().help("服务器整体 CPU 使用率")
+        Text(tr("负载  ", "Load  ") + "\(cpu.load)").fixedSize().help(
+          tr("服务器整体 CPU 使用率", "Overall server CPU utilization"))
       }
       memory("RAM", hw["ram_used"], hw["ram_total"])
       if !gpus.isEmpty {
@@ -292,7 +303,7 @@ struct Hardware: View {
             "\(rate(g["util"].number))%   \(rate(g["power"].number)) W   \(rate(g["temp"].number)) °C"
           ).fixedSize()
         }
-        memory("显存", g["mem_used"], g["mem_total"])
+        memory(tr("显存", "VRAM"), g["mem_used"], g["mem_total"])
       }
     }.font(.mi(12, .medium).monospacedDigit())
   }

@@ -24,8 +24,11 @@ struct MemoryReading {
   }
 
   var detail: String {
-    guard let used, let total else { return "服务器未返回完整的内存读数" }
-    return "已用 \(Self.gib(used)) GiB · 可用 \(Self.gib(total - used)) GiB · 总计 \(Self.gib(total)) GiB"
+    guard let used, let total else {
+      return tr("服务器未返回完整的内存读数", "Incomplete server memory readings")
+    }
+    return
+      "\(tr("已用", "Used")) \(Self.gib(used)) GiB · \(tr("可用", "Available")) \(Self.gib(total - used)) GiB · \(tr("总计", "Total")) \(Self.gib(total)) GiB"
   }
 }
 
@@ -41,10 +44,10 @@ struct HostCPU {
       of: #"(?i)\((R|TM)\)|\s+CPU\s+@.*$|\s+(\d+-Core )?Processor$"#,
       with: "", options: .regularExpression
     ).split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
-    model = name.isEmpty ? "服务器 CPU" : name
+    model = name.isEmpty ? tr("服务器 CPU", "Server CPU") : name
     var parts = [raw.isEmpty ? model : raw]
-    if spec["cores"].int > 0 { parts.append("\(spec["cores"].int) 核") }
-    if spec["threads"].int > 0 { parts.append("\(spec["threads"].int) 线程") }
+    if spec["cores"].int > 0 { parts.append("\(spec["cores"].int) \(tr("核", "cores"))") }
+    if spec["threads"].int > 0 { parts.append("\(spec["threads"].int) \(tr("线程", "threads"))") }
     detail = parts.joined(separator: " · ")
     if let percent = data["hardware"]["cpu"].number, (0...100).contains(percent) {
       load = "\(Int(percent.rounded()))%"

@@ -51,7 +51,7 @@ struct ExpertField: View {
   private let active: Int
   private let sum: Double
   private let counts: [Int]
-  private let names = ["显存", "其他 GPU", "内存", "SSD"]
+  private var names: [String] { [tr("显存", "VRAM"), tr("其他 GPU", "Peer"), tr("内存", "RAM"), "SSD"] }
   @Binding var enlarged: Bool
   @Environment(\.colorScheme) private var scheme
   @Environment(\.accessibilityReduceMotion) private var reduce
@@ -94,20 +94,28 @@ struct ExpertField: View {
   private func precise(_ value: Double?) -> String {
     value.map { $0.formatted(.number.precision(.fractionLength(2))) } ?? "–"
   }
-  private func label(_ tier: Int) -> String { names.indices.contains(tier) ? names[tier] : "未知" }
+  private func label(_ tier: Int) -> String {
+    names.indices.contains(tier) ? names[tier] : tr("未知", "Unknown")
+  }
   private var totalLabel: String {
-    weights ? precise(Double(total) / 1_073_741_824) + " GiB" : total.formatted() + " 个层-专家组合"
+    weights
+      ? precise(Double(total) / 1_073_741_824) + " GiB"
+      : total.formatted() + tr(" 个层-专家组合", " layer-expert pairs")
   }
 
   var body: some View {
     VStack(alignment: .leading, spacing: 7) {
       HStack(spacing: 7) {
         Image(systemName: "square.grid.3x3.fill").frame(width: 16).foregroundStyle(.secondary)
-        Text(weights ? "权重分布" : "专家分布").font(.mi(13, .semibold))
+        Text(weights ? tr("权重分布", "Weights") : tr("专家分布", "Experts")).font(.mi(13, .semibold))
         if !cells.isEmpty {
           Text(totalLabel).foregroundStyle(.secondary).font(.mi(11))
           Spacer(minLength: 0)
-          Text(weights ? "\(cells.count) 组" : "活跃 \(active) / \(cells.count)").monospacedDigit()
+          Text(
+            weights
+              ? "\(cells.count) \(tr("组", "groups"))"
+              : tr("活跃 ", "Active ") + "\(active) / \(cells.count)"
+          ).monospacedDigit()
           Button {
             withAnimation(reduce ? nil : .smooth(duration: 0.24)) {
               hover = nil
@@ -119,10 +127,10 @@ struct ExpertField: View {
                 ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right"
             )
             .frame(width: 24, height: 22).background(.primary.opacity(0.06), in: Capsule())
-          }.buttonStyle(.plain).help(enlarged ? "返回概览" : "放大分布图")
+          }.buttonStyle(.plain).help(enlarged ? tr("返回概览", "Overview") : tr("放大分布图", "Expand map"))
         } else {
           Spacer()
-          Text("暂无分布数据").foregroundStyle(.secondary)
+          Text(tr("暂无分布数据", "No map data")).foregroundStyle(.secondary)
         }
       }.lineLimit(1).minimumScaleFactor(0.8)
       if !cells.isEmpty {
@@ -133,7 +141,13 @@ struct ExpertField: View {
           Divider()
           Text(
             weights
-              ? "每格表示一段连续权重，颜色表示占比最大的存储层。" : "每格按层和专家顺序分组。颜色表示引擎标记的存储层，亮度按本帧访问速率对数映射。点击锁定，再次点击解锁。"
+              ? tr(
+                "每格表示一段连续权重，颜色表示占比最大的存储层。",
+                "Each cell represents a weight range colored by its largest storage tier.")
+              : tr(
+                "每格按层和专家顺序分组。颜色表示引擎标记的存储层，亮度按本帧访问速率对数映射。点击锁定，再次点击解锁。",
+                "Cells group experts by layer. Color shows the storage tier and brightness shows log access rate. Click to pin or unpin."
+              )
           )
           .font(.mi(11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
@@ -174,7 +188,8 @@ struct ExpertField: View {
         hover = nil
         highlight = nil
       }
-      .accessibilityLabel("活跃分组 \(active)，共 \(cells.count) 组")
+      .accessibilityLabel(
+        tr("活跃分组 \(active)，共 \(cells.count) 组", "\(active) active groups out of \(cells.count)"))
   }
 
   private var readout: some View {
@@ -188,27 +203,29 @@ struct ExpertField: View {
         if weights {
           Text("\(span.count) B")
         } else {
-          Text("组合序号 \(span.lowerBound+1)–\(span.upperBound)")
+          Text(tr("组合序号 ", "Range ") + "\(span.lowerBound+1)–\(span.upperBound)")
           Spacer(minLength: 0)
-          Text(precise(cell.rate) + " 次/s")
+          Text(precise(cell.rate) + tr(" 次/s", "/s"))
           if sum > 0, let value = cell.rate {
             Text(precise(100 * value / sum) + "%").foregroundStyle(.secondary)
           }
         }
       } else if let highlight {
-        Text(label(highlight) + " · \(counts[highlight]) 组")
+        Text(label(highlight) + " · \(counts[highlight]) \(tr("组", "groups"))")
         Spacer()
-        Text(precise(100 * Double(counts[highlight]) / Double(cells.count)) + "% 分组占比")
+        Text(
+          precise(100 * Double(counts[highlight]) / Double(cells.count))
+            + tr("% 分组占比", "% of groups"))
       } else if weights {
-        Text("权重切片").foregroundStyle(.secondary)
+        Text(tr("权重切片", "Weight slices")).foregroundStyle(.secondary)
         Spacer()
-        Text("悬停查看分组字节数").foregroundStyle(.secondary)
+        Text(tr("悬停查看分组字节数", "Hover for group size")).foregroundStyle(.secondary)
       } else {
-        Text("访问").foregroundStyle(.secondary)
-        Text(precise(sum) + " 次/s")
+        Text(tr("访问", "Access")).foregroundStyle(.secondary)
+        Text(precise(sum) + tr(" 次/s", "/s"))
         Spacer()
-        Text("最活跃组").foregroundStyle(.secondary)
-        Text(precise(peak) + " 次/s")
+        Text(tr("最活跃组", "Peak")).foregroundStyle(.secondary)
+        Text(precise(peak) + tr(" 次/s", "/s"))
       }
     }.font(.mi(11, .medium).monospacedDigit()).frame(maxWidth: .infinity, alignment: .leading)
       .lineLimit(1).minimumScaleFactor(0.72)
@@ -222,7 +239,7 @@ struct ExpertField: View {
           Text(names[i]).foregroundStyle(.secondary)
           Text("\(counts[i])").monospacedDigit()
         }.contentShape(Rectangle()).onHover { over in highlight = over ? i : nil }
-          .help("按引擎标记的分组数，悬停突出该层")
+          .help(tr("按引擎标记的分组数，悬停突出该层", "Hover to highlight this storage tier"))
         if i < 3 { Spacer(minLength: 0) }
       }
     }.font(.mi(11))

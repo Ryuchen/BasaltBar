@@ -2,6 +2,7 @@ import SwiftUI
 
 struct Connection: View {
   @ObservedObject var c: Console
+  let control: (String, String) -> Void
   let dismiss: () -> Void
   @State private var address = ""
   @State private var key = ""
@@ -12,7 +13,8 @@ struct Connection: View {
   @State private var checking = false
   private var saved: Bool { savedURL != nil && savedURL == url }
   private var placeholder: String {
-    saved && remember ? "已保存，留空沿用或输入新密钥" : "输入 API 密钥"
+    saved && remember
+      ? tr("已保存，留空沿用或输入新密钥", "Saved · leave blank to reuse") : tr("输入 API 密钥", "Enter API key")
   }
   @FocusState private var focus: Field?
   @Environment(\.colorScheme) var scheme
@@ -27,30 +29,11 @@ struct Connection: View {
   }
 
   var body: some View {
-    VStack(spacing: 0) {
-      Spacer()
-      ZStack {
-        ForEach(0..<3) { i in
-          Circle().stroke(glacier.opacity(0.22 - Double(i) * 0.065), lineWidth: 1)
-            .frame(width: 82 + CGFloat(i) * 23, height: 82 + CGFloat(i) * 23)
-        }
-        Image(systemName: "key.fill").font(.system(size: 29, weight: .medium))
-          .foregroundStyle(.white).shadow(color: .indigo.opacity(0.3), radius: 3, y: 2)
-          .frame(width: 68, height: 68)
-          .background(
-            LinearGradient(
-              colors: [.cyan, glacier, .blue, .indigo], startPoint: .topLeading,
-              endPoint: .bottomTrailing), in: Circle()
-          )
-          .overlay(Circle().strokeBorder(.white.opacity(0.6), lineWidth: 1))
-          .shadow(color: glacier.opacity(0.38), radius: 16, y: 7)
-      }.frame(height: 116)
-      Text(c.status == "需要密钥" ? "验证 API 密钥" : "连接 Basalt").font(.mi(24, .semibold)).padding(
-        .top, 13)
-      Text(refused ? "密钥验证失败，请重新输入" : "输入推理服务地址和访问凭据")
-        .font(.mi(13)).foregroundStyle(refused ? Color.red : Color.secondary).padding(.top, 6)
-      VStack(alignment: .leading, spacing: 18) {
-        field("服务器地址", symbol: "server.rack", id: .server) {
+    VStack(spacing: 10) {
+      AppearanceSettings()
+      modelSettings
+      VStack(alignment: .leading, spacing: 10) {
+        field(tr("服务器地址", "Server URL"), symbol: "server.rack", id: .server) {
           TextField("https://basalt.example.com", text: $address)
             .focused($focus, equals: .server).onSubmit { focus = .secret }
             .onChange(of: address) { _, _ in
@@ -64,10 +47,10 @@ struct Connection: View {
             } label: {
               Image(systemName: "xmark.circle.fill")
             }
-            .help("清空地址")
+            .help(tr("清空地址", "Clear URL"))
           }
         }
-        field("API 密钥", symbol: "lock", id: .secret) {
+        field(tr("API 密钥", "API key"), symbol: "lock", id: .secret) {
           Group {
             if revealed {
               TextField(placeholder, text: $key)
@@ -80,74 +63,136 @@ struct Connection: View {
             focus = .secret
           } label: {
             Image(systemName: revealed ? "eye.slash" : "eye")
-          }.help(revealed ? "隐藏密钥" : "显示密钥")
+          }.help(revealed ? tr("隐藏密钥", "Hide key") : tr("显示密钥", "Show key"))
         }
         HStack {
-          Toggle("存入本机钥匙串", isOn: $remember).toggleStyle(.switch).controlSize(.small)
+          Toggle(tr("存入本机钥匙串", "Save in Keychain"), isOn: $remember).toggleStyle(.switch)
+            .controlSize(.small)
           Spacer()
           if saved {
-            Button("移除已存密钥", role: .destructive) { deletion = url }
+            Button(tr("移除已存密钥", "Remove saved key"), role: .destructive) { deletion = url }
               .buttonStyle(.plain).foregroundStyle(.red)
           }
         }.font(.mi(12, .medium)).padding(.horizontal, 4)
           .confirmationDialog(
-            "从本机钥匙串移除此服务器的密钥？",
+            tr("从本机钥匙串移除此服务器的密钥？", "Remove this key from Keychain?"),
             isPresented: Binding(get: { deletion != nil }, set: { if !$0 { deletion = nil } }),
             presenting: deletion
           ) { target in
-            Button("移除密钥", role: .destructive) {
+            Button(tr("移除密钥", "Remove key"), role: .destructive) {
               Task {
                 do {
                   try await Keychain.shared.remove(target)
                   if savedURL == target { savedURL = nil }
-                } catch { c.keychainNotice = "移除失败 · " + error.localizedDescription }
+                } catch {
+                  c.keychainNotice = tr("移除失败 · ", "Removal failed · ") + error.localizedDescription
+                }
               }
             }
           } message: { target in
-            Text(target.absoluteString + " 的当前连接将继续使用原密钥。")
+            Text(
+              target.absoluteString
+                + tr(" 的当前连接将继续使用原密钥。", " will keep using the current key until disconnected."))
           }
         HStack(spacing: 6) {
           Image(systemName: url?.scheme == "http" ? "exclamationmark.shield" : "lock.shield")
           Text(
-            url == nil && !address.isEmpty
-              ? "请输入完整的 HTTP 或 HTTPS 地址"
-              : url?.scheme == "http"
-                ? "HTTP 未加密，请仅在可信网络使用" : remember ? "验证通过后保存，下次连接自动读取" : "仅本次使用，不更改已存密钥")
+            refused && key.isEmpty
+              ? tr("密钥验证失败，请重新输入", "Invalid API key. Try again.")
+              : url == nil && !address.isEmpty
+                ? tr("请输入完整的 HTTP 或 HTTPS 地址", "Enter a full HTTP or HTTPS URL")
+                : url?.scheme == "http"
+                  ? tr("HTTP 未加密，请仅在可信网络使用", "HTTP is unencrypted. Use a trusted network.")
+                  : remember
+                    ? tr("验证通过后保存，下次连接自动读取", "Save after verification and reuse on reconnect")
+                    : tr("仅本次使用，不更改已存密钥", "Use once without changing the saved key"))
         }.font(.mi(11)).foregroundStyle(.secondary).padding(.leading, 4)
         Button(action: connect) {
           HStack(spacing: 8) {
-            Text("连接服务器").font(.mi(14, .semibold))
+            Text(tr("连接服务器", "Connect")).font(.mi(14, .semibold))
             Image(systemName: "arrow.right").font(.system(size: 13, weight: .semibold))
-          }.frame(maxWidth: .infinity).frame(height: 45)
+          }.frame(maxWidth: .infinity).frame(height: 36)
             .foregroundStyle(.white)
             .background(
-              LinearGradient(colors: [.blue, .indigo], startPoint: .leading, endPoint: .trailing),
+              LinearGradient(
+                colors: [Preferences.shared.tint, Preferences.shared.tint.opacity(0.78)],
+                startPoint: .leading, endPoint: .trailing),
               in: Capsule()
             )
-            .shadow(color: Color.blue.opacity(valid ? 0.24 : 0), radius: 9, y: 4)
+            .shadow(color: Preferences.shared.tint.opacity(valid ? 0.24 : 0), radius: 9, y: 4)
             .opacity(valid ? 1 : 0.47).contentShape(Capsule())
         }.buttonStyle(.plain).disabled(!valid)
-      }.padding(20).modifier(Surface()).padding(.top, 26)
+      }.card()
       Spacer()
-    }.padding(.horizontal, 16)
-      .task(id: url) {
-        savedURL = nil
-        checking = false
-        guard let target = url else { return }
-        checking = true
-        defer { if !Task.isCancelled { checking = false } }
-        do {
-          try await Task.sleep(for: .milliseconds(180))
-          let exists = try await Keychain.shared.contains(target)
-          if !Task.isCancelled && exists { savedURL = target }
-        } catch {
-          if !Task.isCancelled { c.keychainNotice = "钥匙串查询失败 · " + error.localizedDescription }
+    }
+    .task(id: url) {
+      savedURL = nil
+      checking = false
+      guard let target = url else { return }
+      checking = true
+      defer { if !Task.isCancelled { checking = false } }
+      do {
+        try await Task.sleep(for: .milliseconds(180))
+        let exists = try await Keychain.shared.contains(target)
+        if !Task.isCancelled && exists { savedURL = target }
+      } catch {
+        if !Task.isCancelled {
+          c.keychainNotice =
+            tr("钥匙串查询失败 · ", "Keychain lookup failed · ") + error.localizedDescription
         }
       }
-      .onAppear {
-        address = c.endpoint
-        focus = c.status == "需要密钥" ? .secret : .server
+    }
+    .onAppear {
+      address = c.endpoint
+      focus = c.status == "需要密钥" ? .secret : .server
+    }
+  }
+
+  private var modelSettings: some View {
+    let models = c.snapshot["models"].list.filter { !$0.name.isEmpty }
+    let current =
+      c.sample == nil
+      ? tr("连接服务器后可用", "Connect to select a model")
+      : c.sample?.model.nonempty ?? tr("未加载模型", "No model loaded")
+    let sameServer = url == Console.address(c.endpoint)
+    return HStack(spacing: 12) {
+      Image(systemName: "cube.transparent.fill").font(.system(size: 19))
+        .foregroundStyle(Preferences.shared.tint).frame(width: 38, height: 38)
+        .background(Preferences.shared.tint.opacity(0.13), in: RoundedRectangle(cornerRadius: 12))
+      VStack(alignment: .leading, spacing: 4) {
+        Text(tr("当前服务器模型", "Server model")).font(.mi(11, .medium)).foregroundStyle(.secondary)
+        Text(current).font(.mi(14, .semibold)).lineLimit(1).truncationMode(.middle).help(current)
       }
+      Spacer(minLength: 0)
+      Menu {
+        ForEach(models, id: \.name) { model in
+          if model["status"]["value"].text == "loaded" {
+            Button(role: .destructive) {
+              control("unload", model.name)
+            } label: {
+              Label(tr("卸载 ", "Unload ") + model.name, systemImage: "eject")
+            }
+          } else {
+            Button {
+              control("load", model.name)
+            } label: {
+              Label(tr("加载 ", "Load ") + model.name, systemImage: "arrow.down.circle")
+            }
+          }
+        }
+      } label: {
+        HStack(spacing: 5) {
+          Text(tr("切换", "Switch")).font(.mi(12, .semibold))
+          Image(systemName: "chevron.up.chevron.down").font(.system(size: 10, weight: .semibold))
+        }.padding(.horizontal, 12).frame(height: 30).glassControls()
+      }.menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+        .disabled(!sameServer || models.isEmpty)
+        .help(
+          !sameServer
+            ? tr("请先连接新地址", "Connect to the new server first")
+            : models.isEmpty
+              ? tr("服务器未提供模型列表", "No models available") : tr("加载或卸载模型", "Load or unload a model"))
+    }.card()
   }
 
   private func field<Content: View>(
@@ -157,17 +202,17 @@ struct Connection: View {
       Text(title).font(.mi(12, .semibold)).padding(.leading, 4)
       HStack(spacing: 10) {
         Image(systemName: symbol).frame(width: 18).foregroundStyle(
-          focus == id ? Color.blue : Color.secondary)
+          focus == id ? Preferences.shared.tint : Color.secondary)
         content()
       }.buttonStyle(.plain).textFieldStyle(.plain).font(.mi(13)).autocorrectionDisabled()
-        .padding(.horizontal, 14).frame(height: 46)
+        .padding(.horizontal, 14).frame(height: 36)
         .background(
           scheme == .dark ? .black.opacity(0.22) : .white.opacity(0.8),
           in: RoundedRectangle(cornerRadius: 13)
         )
         .overlay(
           RoundedRectangle(cornerRadius: 13).strokeBorder(
-            focus == id ? Color.blue.opacity(0.8) : .secondary.opacity(0.18),
+            focus == id ? Preferences.shared.tint.opacity(0.8) : .secondary.opacity(0.18),
             lineWidth: focus == id ? 1.5 : 1
           ).allowsHitTesting(false))
     }
@@ -195,21 +240,30 @@ struct Pricing: View {
   ]
   var body: some View {
     VStack {
-      Text("每百万 tokens 价格（美元）").font(.mi(13, .semibold))
+      Text(tr("每百万 tokens 价格（美元）", "USD per million tokens")).font(.mi(13, .semibold))
       ForEach(0..<4) { i in
-        LabeledContent(["输入", "输出", "缓存写入", "缓存命中"][i]) {
+        LabeledContent(
+          [
+            tr("输入", "Input"), tr("输出", "Output"), tr("缓存写入", "Cache write"),
+            tr("缓存命中", "Cache hit"),
+          ][i]
+        ) {
           TextField("", value: $prices[i], format: .number).frame(width: 130)
         }
       }
       Text(error)
       HStack {
-        Button("重置统计") { reset = true }.confirmationDialog("重置服务器累计统计？", isPresented: $reset) {
-          Button("重置", role: .destructive) { post("api/totals-reset", [:]) }
+        Button(tr("重置统计", "Reset stats")) { reset = true }.confirmationDialog(
+          tr("重置服务器累计统计？", "Reset server statistics?"), isPresented: $reset
+        ) {
+          Button(tr("重置", "Reset"), role: .destructive) { post("api/totals-reset", [:]) }
         }
         Spacer()
-        Button("取消") { dismiss() }
-        Button("保存") { post("api/pricing", Dictionary(uniqueKeysWithValues: zip(keys, prices))) }
-          .disabled(prices.contains { $0 < 0 })
+        Button(tr("取消", "Cancel")) { dismiss() }
+        Button(tr("保存", "Save")) {
+          post("api/pricing", Dictionary(uniqueKeysWithValues: zip(keys, prices)))
+        }
+        .disabled(prices.contains { $0 < 0 })
       }
     }.padding(24).frame(width: 360).onAppear {
       prices = keys.map { totals[$0].number ?? totals[keys[0]].number ?? 0 }

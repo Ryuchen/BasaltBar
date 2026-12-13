@@ -1,9 +1,11 @@
+import SwiftUI
 import XCTest
+
 @testable import BasaltBar
 
 final class BasaltBarTests: XCTestCase {
   func testExpertMapFollowsEngineBoundaries() {
-    for total in [1, 37, 575, 576, 577, 4096, 65536, 107374182400] {
+    for total in [1, 37, 575, 576, 577, 4096, 65536, 107_374_182_400] {
       let count = min(576, total)
       for index in 0..<count {
         let expected = (index * total / count)..<((index + 1) * total / count)
@@ -25,10 +27,13 @@ final class BasaltBarTests: XCTestCase {
 
   @MainActor func testServerAddress() async throws {
     let base = try XCTUnwrap(Console.address(" https://example.org:8443/basalt "))
-    XCTAssertEqual(URL(string: "api/state/stream", relativeTo: base)?.absoluteString,
-                   "https://example.org:8443/basalt/api/state/stream")
-    for invalid in ["file:///tmp", "https://a:b@example.org", "https://example.org?token=x",
-                    "https://example.org/#part", "http://example.org:99999"] {
+    XCTAssertEqual(
+      URL(string: "api/state/stream", relativeTo: base)?.absoluteString,
+      "https://example.org:8443/basalt/api/state/stream")
+    for invalid in [
+      "file:///tmp", "https://a:b@example.org", "https://example.org?token=x",
+      "https://example.org/#part", "http://example.org:99999",
+    ] {
       XCTAssertNil(Console.address(invalid))
     }
   }
@@ -45,15 +50,17 @@ final class BasaltBarTests: XCTestCase {
   }
 
   func testMenuReadout() {
-    let sample = Sample(model: "Example", state: "generating", speed: 45.61, prefill: 2048,
-                        active: 1, total: 2, queued: 0, requests: 1, written: 48)
+    let sample = Sample(
+      model: "Example", state: "generating", speed: 45.61, prefill: 2048,
+      active: 1, total: 2, queued: 0, requests: 1, written: 48)
     XCTAssertEqual(sample.barText, "Prefill 2048 · Decode 45.6 tok/s")
   }
 }
 
 extension BasaltBarTests {
   func testRemoteCPU() throws {
-    let payload = #"{"hardware_static":{"cpu_name":"AMD Ryzen 9 9950X 16-Core Processor","cores":16,"threads":32},"hardware":{"cpu":24.6}}"#
+    let payload =
+      #"{"hardware_static":{"cpu_name":"AMD Ryzen 9 9950X 16-Core Processor","cores":16,"threads":32},"hardware":{"cpu":24.6}}"#
     let cpu = HostCPU(JSON(try JSONSerialization.jsonObject(with: Data(payload.utf8))))
     XCTAssertEqual(cpu.model, "AMD Ryzen 9 9950X")
     XCTAssertTrue(cpu.detail.hasSuffix("16 核 · 32 线程"))
@@ -72,5 +79,40 @@ extension BasaltBarTests {
     XCTAssertNil(MemoryReading(JSON(), JSON(100)).fraction)
     XCTAssertNil(MemoryReading(JSON(101), JSON(100)).fraction)
     XCTAssertEqual(MemoryReading(JSON(0), JSON(100)).fraction, 0)
+  }
+}
+
+extension BasaltBarTests {
+  func testSettingsPersistence() throws {
+    let id = UUID().uuidString
+    let store = try XCTUnwrap(UserDefaults(suiteName: id))
+    defer { store.removePersistentDomain(forName: id) }
+    let settings = Preferences(defaults: store)
+    XCTAssertFalse(settings.english)
+    settings.language = "en"
+    settings.appearance = "dark"
+    settings.accent = "mint"
+    let restored = Preferences(defaults: store)
+    XCTAssertTrue(restored.english)
+    XCTAssertEqual(restored.appearance, "dark")
+    XCTAssertEqual(restored.tint, .teal)
+  }
+
+  @MainActor func testSettingsFitsPanel() {
+    let console = Console(autoConnect: false)
+    console.endpoint = "https://basalt.example.com"
+    let prefs = Preferences.shared
+    let previous = prefs.language
+    defer { prefs.language = previous }
+    for language in ["zh", "en"] {
+      prefs.language = language
+      let view = Connection(c: console, control: { _, _ in }, dismiss: {})
+        .font(.mi(12, .medium)).frame(width: 436).fixedSize(horizontal: false, vertical: true)
+      let host = NSHostingView(rootView: view)
+      let size = host.fittingSize
+      print("Settings", language, size)
+      XCTAssertGreaterThan(size.height, 300)
+      XCTAssertLessThanOrEqual(size.height, 550)
+    }
   }
 }

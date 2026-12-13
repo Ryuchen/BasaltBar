@@ -98,8 +98,8 @@ final class API: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
   var history: [Double] { snapshot["history"]["tok_s"].series }
   private var connection: Task<Void, Never>?
 
-  init() {
-    connect(using: nil)
+  init(autoConnect: Bool = true) {
+    if autoConnect { connect(using: nil) }
   }
 
   static func address(_ string: String) -> URL? {
@@ -140,7 +140,7 @@ final class API: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
           }
         } catch {
           guard !Task.isCancelled else { return }
-          keychainNotice = "钥匙串读取失败 · " + error.localizedDescription
+          keychainNotice = tr("钥匙串读取失败 · ", "Keychain read failed · ") + error.localizedDescription
         }
       }
       guard let client = api else { return }
@@ -157,7 +157,9 @@ final class API: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
               Task {
                 do { try await Keychain.shared.save(verified, for: url) } catch {
                   if self.api === client {
-                    self.keychainNotice = "已连接，但钥匙串保存失败 · " + error.localizedDescription
+                    self.keychainNotice =
+                      tr("已连接，但钥匙串保存失败 · ", "Connected, but saving failed · ")
+                      + error.localizedDescription
                   }
                 }
               }

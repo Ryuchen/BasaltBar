@@ -32,11 +32,11 @@ struct SlotRow: View {
   }
   private var speed: String {
     if reading {
-      guard prompt > 0, let done = slot["prefill_done"].number else { return "预填充" }
-      return "预填充 " + percent(min(1, done / Double(prompt)))
+      guard prompt > 0, let done = slot["prefill_done"].number else { return tr("预填充", "Prefill") }
+      return tr("预填充 ", "Prefill ") + percent(min(1, done / Double(prompt)))
     }
     let value = running ? slot["tok_s"].number : current["decode_tok_s"].number ?? average
-    return (running ? "解码 " : value == nil ? "空闲" : "上次 ")
+    return (running ? tr("解码 ", "Decode ") : value == nil ? tr("空闲", "Idle") : tr("上次 ", "Last "))
       + (value == nil ? "" : rate(value) + " tok/s")
   }
   private func percent(_ value: Double?) -> String {
@@ -64,7 +64,8 @@ struct SlotRow: View {
       } label: {
         VStack(spacing: 8) {
           HStack(spacing: 8) {
-            Text(expanded ? "返回  #\(slot.index)" : "#\(slot.index)").foregroundStyle(ember).bold()
+            Text(expanded ? tr("返回  #", "Back  #") + "\(slot.index)" : "#\(slot.index)")
+              .foregroundStyle(ember).bold()
             Text(speed).fixedSize()
             Usage(
               fraction: Double(slot["ctx_used"].int) / Double(max(1, slot["n_ctx"].int)),
@@ -74,13 +75,14 @@ struct SlotRow: View {
               .degrees(expanded ? 180 : 0))
           }
           HStack(spacing: 8) {
-            metric("输出", outputText)
-            metric("首字延迟", seconds(current["ttft_s"].number))
-            metric("缓存命中", hitRate)
-            metric("草稿接受", percent(acceptance))
+            metric(tr("输出", "Output"), outputText)
+            metric(tr("首字延迟", "TTFT"), seconds(current["ttft_s"].number))
+            metric(tr("缓存命中", "Cache hit"), hitRate)
+            metric(tr("草稿接受", "Draft hit"), percent(acceptance))
           }
         }.contentShape(Rectangle())
-      }.buttonStyle(.plain).help(expanded ? "收起槽位统计" : "展开槽位统计")
+      }.buttonStyle(.plain).help(
+        expanded ? tr("收起槽位统计", "Collapse slot") : tr("展开槽位统计", "Expand slot"))
       if expanded {
         details.transition(.opacity)
       }
@@ -99,57 +101,62 @@ struct SlotRow: View {
     VStack(alignment: .leading, spacing: 6) {
       Divider()
       HStack {
-        Text(running ? "当前请求" : "上次请求").bold()
+        Text(running ? tr("当前请求", "Current request") : tr("上次请求", "Last request")).bold()
         Text(current["api"].text).foregroundStyle(.secondary).lineLimit(1)
         Spacer()
         Text(current["path"].text).lineLimit(1).truncationMode(.middle)
       }
       HStack {
-        metric("输入", count(current["prompt_tokens"].number))
-        metric("前缀复用", count(current["reused"].number))
-        metric("实际读取", current["reused"].number == nil ? "–" : (prompt - cached).formatted())
-        metric("读取耗时", seconds(current["prompt_ms"].number.map { $0 / 1000 }))
+        metric(tr("输入", "Input"), count(current["prompt_tokens"].number))
+        metric(tr("前缀复用", "Reused"), count(current["reused"].number))
+        metric(
+          tr("实际读取", "Read"), current["reused"].number == nil ? "–" : (prompt - cached).formatted())
+        metric(tr("读取耗时", "Read time"), seconds(current["prompt_ms"].number.map { $0 / 1000 }))
       }
       HStack {
         metric(
-          "上下文",
+          tr("上下文", "Context"),
           slot["n_ctx"].int > 0
             ? percent(Double(slot["ctx_used"].int) / Double(slot["n_ctx"].int)) : "–")
         metric(
-          running ? "已用时" : "总耗时",
+          running ? tr("已用时", "Elapsed") : tr("总耗时", "Duration"),
           seconds(
             running
               ? slot["started"].number.map { max(0, Date().timeIntervalSince1970 - $0) }
               : current["duration_s"].number))
-        metric("平均 tok/s", rate(average))
-        metric("峰值 tok/s", rate(series.max().flatMap { $0 > 0 ? $0 : nil }))
+        metric(tr("平均 tok/s", "Avg tok/s"), rate(average))
+        metric(tr("峰值 tok/s", "Peak tok/s"), rate(series.max().flatMap { $0 > 0 ? $0 : nil }))
       }
       if !series.isEmpty {
         let ticks = slot["accept_hist"].series
         let scale = (series.max() ?? 1) / max(1, ticks.max() ?? 1)
         Chart(Array(series.enumerated()), id: \.offset) { i, v in
           if ticks.indices.contains(i), ticks[i] > 0 {
-            BarMark(x: .value("采样", i), y: .value("窗口长度（相对）", ticks[i] * scale)).foregroundStyle(
+            BarMark(
+              x: .value(tr("采样", "Sample"), i),
+              y: .value(tr("窗口长度（相对）", "Relative window"), ticks[i] * scale)
+            ).foregroundStyle(
               .indigo.opacity(0.22))
           }
-          LineMark(x: .value("采样", i), y: .value("解码", v)).foregroundStyle(jade)
+          LineMark(x: .value(tr("采样", "Sample"), i), y: .value(tr("解码", "Decode"), v))
+            .foregroundStyle(jade)
         }.chartXAxis(.hidden).chartYAxis(.hidden).frame(height: 30)
-          .help("解码速度曲线，背景柱为相对窗口长度")
+          .help(tr("解码速度曲线，背景柱为相对窗口长度", "Decode rate and relative window size"))
       }
       if offered != nil || window != nil { drafts }
       let hit = slot["hit"]
       if hit["vram"].number != nil {
         Divider()
-        Text("专家访问").bold()
+        Text(tr("专家访问", "Expert hits")).bold()
         HStack {
-          metric("显存", percent(hit["vram"].number))
-          metric("其他 GPU", percent(hit["peer"].number))
-          metric("内存", percent(hit["cpu"].number))
+          metric(tr("显存", "VRAM"), percent(hit["vram"].number))
+          metric(tr("其他 GPU", "Peer"), percent(hit["peer"].number))
+          metric(tr("内存", "RAM"), percent(hit["cpu"].number))
         }
         HStack {
-          metric("总访问 /s", rate(hit["lookups_s"].number))
-          metric("跨卡 /s", rate(hit["peer_s"].number))
-          metric("内存 /s", rate(hit["ram_s"].number))
+          metric(tr("总访问 /s", "Hits/s"), rate(hit["lookups_s"].number))
+          metric(tr("跨卡 /s", "Peer/s"), rate(hit["peer_s"].number))
+          metric(tr("内存 /s", "RAM/s"), rate(hit["ram_s"].number))
         }
       }
     }
@@ -158,19 +165,22 @@ struct SlotRow: View {
   private var drafts: some View {
     VStack(alignment: .leading, spacing: 6) {
       Divider()
-      Text("推测解码").bold()
+      Text(tr("推测解码", "Speculative decoding")).bold()
       HStack {
-        metric("接受 / 提议", count(accepted) + " / " + count(offered))
-        metric("拒绝", count(offered.flatMap { n in accepted.map { n - $0 } }))
-        metric("平均窗口", rate(window))
-        metric("每步 tokens", rate(window.flatMap { w in acceptance.map { 1 + w * $0 } }))
+        metric(tr("接受 / 提议", "Taken / sent"), count(accepted) + " / " + count(offered))
+        metric(tr("拒绝", "Rejected"), count(offered.flatMap { n in accepted.map { n - $0 } }))
+        metric(tr("平均窗口", "Avg window"), rate(window))
+        metric(
+          tr("每步 tokens", "Tokens/step"),
+          rate(window.flatMap { w in acceptance.map { 1 + w * $0 } }))
       }
       let positions = slot["accept_pos"].list
       if !positions.isEmpty {
         HStack {
           ForEach(Array(positions.enumerated()), id: \.offset) { i, position in
             Usage(fraction: position.number ?? 0, tint: .indigo).help(
-              "位置 \(i+1) · 接受率 " + percent(position.number))
+              tr("位置 ", "Position ") + "\(i+1) · \(tr("接受率", "acceptance")) "
+                + percent(position.number))
           }
         }
       }

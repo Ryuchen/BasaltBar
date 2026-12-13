@@ -17,12 +17,14 @@ struct PanelBackground: View {
         Rectangle().fill(.ultraThinMaterial)
         (dark ? basalt : Color(red: 0.91, green: 0.94, blue: 0.99)).opacity(0.65)
         RadialGradient(
-          colors: [glacier.opacity(0.29), .clear], center: .topLeading, startRadius: 0,
+          colors: [Preferences.shared.tint.opacity(0.29), .clear], center: .topLeading,
+          startRadius: 0,
           endRadius: 340)
         RadialGradient(
           colors: [jade.opacity(0.18), .clear], center: .trailing, startRadius: 0, endRadius: 260)
         RadialGradient(
-          colors: [Color.indigo.opacity(0.22), .clear], center: .bottomLeading, startRadius: 0,
+          colors: [Preferences.shared.tint.opacity(0.16), .clear], center: .bottomLeading,
+          startRadius: 0,
           endRadius: 300)
       }
     }
@@ -128,13 +130,13 @@ struct StepControl: View {
           index = (index + count - 1) % count
         } label: {
           Image(systemName: "chevron.left").frame(width: 22, height: 20).contentShape(Rectangle())
-        }.help("上一个" + label)
+        }.help(tr("上一个", "Previous ") + label)
         Text("\(index+1)/\(count)").font(.mi(11, .medium)).monospacedDigit().fixedSize()
         Button {
           index = (index + 1) % count
         } label: {
           Image(systemName: "chevron.right").frame(width: 22, height: 20).contentShape(Rectangle())
-        }.help("下一个" + label)
+        }.help(tr("下一个", "Next ") + label)
       }.buttonStyle(.plain).background(.primary.opacity(0.06), in: Capsule())
     }
   }

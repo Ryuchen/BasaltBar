@@ -85,8 +85,10 @@ struct BarMeter {
     MenuBarExtra {
       Root(console: console)
     } label: {
-      Image(nsImage: BarMeter(sample: console.sample, status: console.status).image)
-        .accessibilityLabel(console.sample?.barText ?? "Basalt " + console.status)
+      Image(
+        nsImage: BarMeter(sample: console.sample, status: localizedStatus(console.status)).image
+      )
+      .accessibilityLabel(console.sample?.barText ?? "Basalt " + localizedStatus(console.status))
     }.menuBarExtraStyle(.window)
   }
 }

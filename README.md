@@ -16,7 +16,7 @@
 <p align="center">
   <img src="docs/img/overview.png" width="350" alt="Dark dashboard with speed charts, expert activity, hardware and slot statistics">
   <img src="docs/img/experts.png" width="350" alt="Light expanded expert map with one group selected">
-  <br><sub>Native macOS panels with simulated telemetry. The app interface is in Simplified Chinese.</sub>
+  <br><sub>Native macOS panels with simulated telemetry. The screenshots use Simplified Chinese.</sub>
 </p>
 
 ## Requirements
@@ -30,11 +30,21 @@
 1. Download the universal ZIP and its matching <code>.sha256</code> file from [Releases](https://github.com/Ryuchen/BasaltBar/releases/latest). In the download directory, run <code>shasum -a 256 -c BasaltBar-v*.zip.sha256</code>.
 2. Unzip the app, move it to Applications and launch it. Look for the hexagon in the menu bar. Release builds are ad-hoc signed and have no Apple notarization. If macOS blocks launch, you can [build locally](#build-from-source).
 3. Click the hexagon and the gear. Enter the **server root** such as <code>https://basalt.example.com/</code> or <code>https://example.com/basalt/</code>. Leave off <code>/v1</code>.
-4. Enter the API key if required and click **连接服务器**. The first live reading appears when the server handles a request.
+4. Enter the API key if required and click **Connect** (连接服务器). The first live reading appears when the server handles a request.
 
 Use HTTPS for remote connections. HTTP exposes the API key in transit. Reverse proxies must forward <code>api/</code> and <code>v1/</code>, stream SSE without buffering, and avoid redirects. The client starts at <code>http://127.0.0.1:8080</code>.
 
-**Keychain** is on by default. A new key replaces the saved key for that server only after the client receives valid state data. Turn off **存入本机钥匙串** for a session-only key. Use **移除已存密钥** to forget a saved key.
+**Keychain** is on by default. A new key replaces the saved key for that server only after the client receives valid state data. Turn off **Save in Keychain** for a session-only key. Use **Remove saved key** to forget a saved key.
+
+## Settings
+
+Open the gear in the menu bar panel. These controls are available on [main](#build-from-source) and are not included in v0.1.0.
+
+| Control | What it changes |
+| --- | --- |
+| Language | Choose English, Simplified Chinese (default) or Auto. Auto uses Chinese for a Chinese system language and English otherwise. |
+| Theme and accent | Follow macOS or choose Light or Dark. Pick blue, teal, violet or amber. Language and appearance are saved locally as you select them. |
+| Server model | Choose **Switch** to load a model or unload the active one. The panel header shows the current model. If you edit the server URL, connect to that server before switching models. |
 
 ## Reading the panel
 
@@ -42,10 +52,10 @@ Use HTTPS for remote connections. HTTP exposes the API key in transit. Reverse p
 | --- | --- |
 | Prefill and Decode | Live tokens per second, then the latest usable rates when idle. Historical prefill requires at least 512 uncached input tokens. |
 | Expert map | Each cell represents a group of layer–expert pairs. Color identifies its reported tier. Brightness tracks relative lookup rate. Click to pin a group or expand the map. Dense models show weight slices. |
-| Hardware | CPU load, RAM, GPU utilization, power, temperature and VRAM. Use the arrows to switch devices. |
+| Hardware | Server CPU load, used / total RAM in GiB, GPU utilization, power, temperature and VRAM. Hover over the CPU or memory to see more detail. Use the arrows to switch devices. |
 | Slots | Select a slot to see prompt reuse, first-token latency, speculative decoding and expert lookups when reported. |
 
-The panel shares one state stream with the menu bar. Model loading, unloading, pricing edits and counter resets affect the connected server. [Connection preview](docs/img/connection.png) · [Slot details](docs/img/slot.png)
+The panel shares one state stream with the menu bar. Model loading, unloading, pricing edits and counter resets affect the connected server. [Slot details](docs/img/slot.png)
 
 ## Build from source
 
