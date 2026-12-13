@@ -50,3 +50,27 @@ final class BasaltBarTests: XCTestCase {
     XCTAssertEqual(sample.barText, "Prefill 2048 · Decode 45.6 tok/s")
   }
 }
+
+extension BasaltBarTests {
+  func testRemoteCPU() throws {
+    let payload = #"{"hardware_static":{"cpu_name":"AMD Ryzen 9 9950X 16-Core Processor","cores":16,"threads":32},"hardware":{"cpu":24.6}}"#
+    let cpu = HostCPU(JSON(try JSONSerialization.jsonObject(with: Data(payload.utf8))))
+    XCTAssertEqual(cpu.model, "AMD Ryzen 9 9950X")
+    XCTAssertTrue(cpu.detail.hasSuffix("16 核 · 32 线程"))
+    XCTAssertEqual(cpu.load, "25%")
+    XCTAssertEqual(HostCPU(JSON()).load, "–")
+    XCTAssertEqual(HostCPU(JSON(["hardware": ["cpu": 0]])).load, "0%")
+  }
+
+  func testMemoryBytesAndMissingReadings() {
+    let reading = MemoryReading(JSON(1536 << 20), JSON(1024 << 30))
+    XCTAssertEqual(reading.label, "1.5 / 1024.0 GiB")
+    XCTAssertEqual(reading.fraction, 1.5 / 1024)
+    XCTAssertTrue(reading.detail.contains("1022.5 GiB"))
+    XCTAssertNil(MemoryReading(JSON(1), JSON()).fraction)
+    XCTAssertNil(MemoryReading(JSON(1), JSON(0)).fraction)
+    XCTAssertNil(MemoryReading(JSON(), JSON(100)).fraction)
+    XCTAssertNil(MemoryReading(JSON(101), JSON(100)).fraction)
+    XCTAssertEqual(MemoryReading(JSON(0), JSON(100)).fraction, 0)
+  }
+}

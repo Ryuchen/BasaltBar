@@ -3,7 +3,6 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 func rate(_ value: Double?) -> String { value.map { String(format: "%.1f", $0) } ?? "–" }
-func gib(_ v: JSON) -> String { rate(v.number.map { $0 / 1_073_741_824 }) }
 
 struct Root: View {
   @ObservedObject var console: Console
@@ -260,16 +259,17 @@ struct Hardware: View {
   @State private var gpuIndex = 0
   let data: JSON
   var body: some View {
+    let cpu = HostCPU(data)
     let hw = data["hardware"]
     let spec = data["hardware_static"]
     let gpus = hw["gpus"].list
     VStack(alignment: .leading, spacing: 7) {
       HStack {
         Image(systemName: "cpu").frame(width: 16).foregroundStyle(glacier)
-        Text(spec["cpu_name"].text.nonempty ?? "CPU").font(.mi(13, .semibold)).lineLimit(1)
-          .help(spec["cpu_name"].text)
-        Spacer()
-        Text("CPU  \(rate(hw["cpu"].number))%").fixedSize()
+        Text(cpu.model).font(.mi(13, .semibold)).lineLimit(1).minimumScaleFactor(0.85)
+          .truncationMode(.middle).help(cpu.detail)
+        Spacer(minLength: 4)
+        Text("负载  \(cpu.load)").fixedSize().help("服务器整体 CPU 使用率")
       }
       memory("RAM", hw["ram_used"], hw["ram_total"])
       if !gpus.isEmpty {
@@ -297,13 +297,15 @@ struct Hardware: View {
     }.font(.mi(12, .medium).monospacedDigit())
   }
   func memory(_ title: String, _ used: JSON, _ total: JSON) -> some View {
-    HStack {
+    let reading = MemoryReading(used, total)
+    return HStack {
       Text(title).foregroundStyle(.secondary).frame(width: 32, alignment: .leading)
-      Usage(
-        fraction: (used.number ?? 0) / max(1, total.number ?? 1),
-        tint: title == "RAM" ? glacier : jade)
-      Text("\(gib(used)) / \(gib(total)) GiB").lineLimit(1).minimumScaleFactor(0.85).frame(
-        width: 132, alignment: .trailing)
-    }
+      if let fraction = reading.fraction {
+        Usage(fraction: fraction, tint: title == "RAM" ? glacier : jade)
+      } else {
+        Spacer(minLength: 0)
+      }
+      Text(reading.label).fixedSize()
+    }.help(reading.detail)
   }
 }
