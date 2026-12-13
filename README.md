@@ -38,7 +38,7 @@ Use HTTPS for remote connections. HTTP exposes the API key in transit. Reverse p
 
 ## Settings
 
-Open the gear in the menu bar panel. These controls are available on [main](#build-from-source) and are not included in v0.1.0.
+Open the gear in the menu bar panel to access these settings in v0.2.0 or later.
 
 | Control | What it changes |
 | --- | --- |
