@@ -1,7 +1,11 @@
 <p align="center"><img src="docs/img/icon.png" width="104" alt="BasaltBar"></p>
 <h1 align="center">BasaltBar</h1>
 <p align="center">在 Mac 菜单栏查看 Basalt 的推理速度和硬件状态。</p>
-<p align="center"><a href="https://github.com/Ryuchen/BasaltBar/releases/latest">下载最新版</a> · <a href="https://github.com/Ryuchen/BasaltBar/actions/workflows/ci.yml">构建状态</a> · <a href="https://github.com/Ryuchen/ImageBed/blob/sponsor/SPONSOR.md">赞助</a> · <a href="README.md">English</a></p>
+<p align="center">
+  <a href="https://github.com/Ryuchen/BasaltBar/stargazers"><img src="https://img.shields.io/github/stars/Ryuchen/BasaltBar?label=Stars&amp;color=e3b341&amp;style=flat" alt="GitHub Stars"></a>
+  <a href="https://github.com/Ryuchen/ImageBed/blob/sponsor/SPONSOR.md"><img src="https://img.shields.io/badge/Sponsor-%E2%99%A5-d45c80" alt="赞助 Ryuchen"></a>
+</p>
+<p align="center"><a href="https://github.com/Ryuchen/BasaltBar/releases/latest">下载最新版</a> · <a href="https://github.com/Ryuchen/BasaltBar/actions/workflows/ci.yml">构建状态</a> · <a href="README.md">English</a></p>
 
 [Basalt](https://github.com/jesdga95/basalt) 在推理机器上运行，BasaltBar 在 Mac 上通过一条状态流读取数据。菜单栏常驻 Prefill 和 Decode 速度。点击即可查看显存占用、专家路由和槽位统计。
 
@@ -41,3 +45,10 @@
 我在 **Nexus-OPC** 工作流中以 **Orca** 为基础，借助 **Codex、Antigravity 和 DeepSeek** 开发和维护 BasaltBar。感谢 Basalt 社区提供推理引擎、状态接口与原版控制台。
 
 [提交反馈](https://github.com/Ryuchen/BasaltBar/issues) · [通过微信或支付宝赞助](https://github.com/Ryuchen/ImageBed/blob/sponsor/SPONSOR.md)
+
+<table align="center">
+<tr>
+<td align="center"><a href="https://github.com/Ryuchen/ImageBed/blob/sponsor/SPONSOR.md"><img src="https://raw.githubusercontent.com/Ryuchen/ImageBed/c3381ac748cacf0b5601e001a5f2dc1e94762ce4/wechat.jpg" width="160" alt="微信支付"></a><br>微信支付</td>
+<td align="center"><a href="https://github.com/Ryuchen/ImageBed/blob/sponsor/SPONSOR.md"><img src="https://raw.githubusercontent.com/Ryuchen/ImageBed/c3381ac748cacf0b5601e001a5f2dc1e94762ce4/alipay.jpg" width="160" alt="支付宝"></a><br>支付宝</td>
+</tr>
+</table>

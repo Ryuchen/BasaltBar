@@ -5,7 +5,8 @@
 <p align="center">
   <a href="https://github.com/Ryuchen/BasaltBar/actions/workflows/ci.yml"><img src="https://github.com/Ryuchen/BasaltBar/actions/workflows/ci.yml/badge.svg" alt="Build and test"></a>
   <a href="https://github.com/Ryuchen/BasaltBar/releases/latest"><img src="https://img.shields.io/github/v/release/Ryuchen/BasaltBar?label=download&amp;color=147a65" alt="Latest release"></a>
-  <a href="https://github.com/Ryuchen/ImageBed/blob/sponsor/SPONSOR.md"><img src="https://img.shields.io/badge/Sponsor-♥-d45c80" alt="Sponsor Ryuchen"></a>
+  <a href="https://github.com/Ryuchen/BasaltBar/stargazers"><img src="https://img.shields.io/github/stars/Ryuchen/BasaltBar?label=Stars&amp;color=e3b341&amp;style=flat" alt="GitHub Stars"></a>
+  <a href="https://github.com/Ryuchen/ImageBed/blob/sponsor/SPONSOR.md"><img src="https://img.shields.io/badge/Sponsor-%E2%99%A5-d45c80" alt="Sponsor Ryuchen"></a>
 </p>
 
 <p align="center"><a href="#quick-start">Quick start</a> · <a href="#reading-the-panel">Reading the panel</a> · <a href="#build-from-source">Build</a> · <a href="README.zh-CN.md">简体中文</a></p>
@@ -63,3 +64,10 @@ open dist/BasaltBar.app
 I develop BasaltBar with **Orca** in my **Nexus-OPC** workflow, with help from **Codex**, **Antigravity** and **DeepSeek**. Thanks to the Basalt contributors for the engine, telemetry and web console that informed this client.
 
 [Report an issue](https://github.com/Ryuchen/BasaltBar/issues) · [Sponsor via WeChat Pay or Alipay](https://github.com/Ryuchen/ImageBed/blob/sponsor/SPONSOR.md) · [Basalt upstream](https://github.com/jesdga95/basalt)
+
+<table align="center">
+<tr>
+<td align="center"><a href="https://github.com/Ryuchen/ImageBed/blob/sponsor/SPONSOR.md"><img src="https://raw.githubusercontent.com/Ryuchen/ImageBed/c3381ac748cacf0b5601e001a5f2dc1e94762ce4/wechat.jpg" width="160" alt="WeChat Pay"></a><br>WeChat Pay</td>
+<td align="center"><a href="https://github.com/Ryuchen/ImageBed/blob/sponsor/SPONSOR.md"><img src="https://raw.githubusercontent.com/Ryuchen/ImageBed/c3381ac748cacf0b5601e001a5f2dc1e94762ce4/alipay.jpg" width="160" alt="Alipay"></a><br>Alipay</td>
+</tr>
+</table>
