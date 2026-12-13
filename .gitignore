@@ -1,0 +1,6 @@
+.build/
+.build-before-split/
+.swiftpm/
+dist/
+*.app/
+.DS_Store

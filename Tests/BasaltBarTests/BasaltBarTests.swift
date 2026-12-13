@@ -1,0 +1,52 @@
+import XCTest
+@testable import BasaltBar
+
+final class BasaltBarTests: XCTestCase {
+  func testExpertMapFollowsEngineBoundaries() {
+    for total in [1, 37, 575, 576, 577, 4096, 65536, 107374182400] {
+      let count = min(576, total)
+      for index in 0..<count {
+        let expected = (index * total / count)..<((index + 1) * total / count)
+        XCTAssertEqual(ExpertGrid.span(index, total: total, count: count), expected)
+      }
+    }
+  }
+
+  func testExpertHitTesting() {
+    for height in [86, 243] {
+      let grid = ExpertGrid(count: 576, size: CGSize(width: 408, height: height))
+      XCTAssertEqual(grid.columns, height == 86 ? 48 : 36)
+      for index in 0..<576 {
+        XCTAssertEqual(grid.index(grid.center(index)), index)
+      }
+      XCTAssertNil(grid.index(CGPoint(x: -1, y: 1)))
+    }
+  }
+
+  @MainActor func testServerAddress() async throws {
+    let base = try XCTUnwrap(Console.address(" https://example.org:8443/basalt "))
+    XCTAssertEqual(URL(string: "api/state/stream", relativeTo: base)?.absoluteString,
+                   "https://example.org:8443/basalt/api/state/stream")
+    for invalid in ["file:///tmp", "https://a:b@example.org", "https://example.org?token=x",
+                    "https://example.org/#part", "http://example.org:99999"] {
+      XCTAssertNil(Console.address(invalid))
+    }
+  }
+
+  @MainActor func testPrefillExcludesCachedTokens() async {
+    let requests = [
+      ["prompt_tokens": 1024, "reused": 513, "prompt_ms": 10],
+      ["prompt_tokens": 1024, "reused": 512, "prompt_ms": 250],
+    ]
+    XCTAssertEqual(Console.prefillRate(JSON(["requests": requests])), 2048)
+    let live: [String: Any] = ["state": "reading", "prefill_tok_s_mean": 1234.5]
+    XCTAssertEqual(Console.prefillRate(JSON(["live": live, "requests": requests])), 1234.5)
+    XCTAssertNil(Console.prefillRate(JSON()))
+  }
+
+  func testMenuReadout() {
+    let sample = Sample(model: "Example", state: "generating", speed: 45.61, prefill: 2048,
+                        active: 1, total: 2, queued: 0, requests: 1, written: 48)
+    XCTAssertEqual(sample.barText, "Prefill 2048 · Decode 45.6 tok/s")
+  }
+}
