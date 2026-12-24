@@ -14,7 +14,8 @@ struct JSON: @unchecked Sendable {
 
 struct Failure: LocalizedError {
   let code: Int
-  var errorDescription: String? { ConnectionState(self).title }
+  var message: String?
+  var errorDescription: String? { message ?? ConnectionState(self).title }
 }
 
 struct ServerError: LocalizedError {
@@ -25,15 +26,18 @@ struct ServerError: LocalizedError {
 final class API: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
   let base: URL
   private let key: String
+  private let transport: Transport?
+  typealias Transport = @Sendable (URLRequest) async throws -> (Data, URLResponse)
   private static let session: URLSession = {
     let config = URLSessionConfiguration.ephemeral
     config.urlCache = nil
     config.httpShouldSetCookies = false
     return URLSession(configuration: config)
   }()
-  init(_ url: URL, _ key: String) {
+  init(_ url: URL, _ key: String, transport: Transport? = nil) {
     base = url
     self.key = key
+    self.transport = transport
   }
   func urlSession(
     _ session: URLSession, task: URLSessionTask,
@@ -43,11 +47,13 @@ final class API: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
     completionHandler(nil)
   }
 
-  private func request(_ path: String, _ body: [String: Any]?) throws -> URLRequest {
+  private func request(
+    _ path: String, _ body: [String: Any]? = nil, timeout: TimeInterval = 30
+  ) throws -> URLRequest {
     guard let url = URL(string: path, relativeTo: base) else { throw URLError(.badURL) }
     var r = URLRequest(
       url: url, cachePolicy: .reloadIgnoringLocalCacheData,
-      timeoutInterval: 30)
+      timeoutInterval: timeout)
     if !key.isEmpty { r.setValue("Bearer " + key, forHTTPHeaderField: "Authorization") }
     if let body {
       r.httpMethod = "POST"
@@ -57,22 +63,48 @@ final class API: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
     return r
   }
 
-  private func check(_ response: URLResponse) throws {
+  private func check(_ response: URLResponse, _ data: Data? = nil) throws {
     let code = (response as? HTTPURLResponse)?.statusCode ?? 0
-    if !(200...299).contains(code) { throw Failure(code: code) }
+    if !(200...299).contains(code) {
+      let body = data.flatMap { try? JSONSerialization.jsonObject(with: $0) }.map { JSON($0) }
+      throw Failure(code: code, message: body?["error"]["message"].text.nonempty)
+    }
   }
 
-  func get(_ path: String, _ body: [String: Any]? = nil) async throws -> JSON {
-    let (data, response) = try await Self.session.data(for: request(path, body), delegate: self)
-    try check(response)
-    return try JSON(JSONSerialization.jsonObject(with: data))
+  // The server answers these only once the model is ready or stopped, which can take minutes.
+  private static let modelTimeout: TimeInterval = 3600
+
+  func loadModel(_ id: String) async throws {
+    try await post("v1/load", ["model": id], timeout: Self.modelTimeout)
+  }
+
+  func unloadModel(_ id: String) async throws {
+    try await post("v1/unload", ["model": id], timeout: Self.modelTimeout)
+  }
+
+  func updatePricing(_ prices: [String: Double?]) async throws {
+    try await post("api/pricing", prices.mapValues { $0.map { $0 as Any } ?? NSNull() })
+  }
+
+  func resetTotals() async throws { try await post("api/totals-reset", [:]) }
+
+  private func post(
+    _ path: String, _ body: [String: Any], timeout: TimeInterval = 30
+  ) async throws {
+    let request = try request(path, body, timeout: timeout)
+    let (data, response) =
+      if let transport { try await transport(request) } else {
+        try await Self.session.data(for: request, delegate: self)
+      }
+    try check(response, data)
+    _ = try JSONSerialization.jsonObject(with: data)
   }
 
   func streamState(handle: @MainActor (JSON) -> Void)
     async throws
   {
     let (bytes, response) = try await Self.session.bytes(
-      for: request("api/state/stream", nil), delegate: self)
+      for: request("api/state/stream"), delegate: self)
     defer { bytes.task.cancel() }
     try check(response)
     try await Self.readEvents(bytes.lines, handle: handle)

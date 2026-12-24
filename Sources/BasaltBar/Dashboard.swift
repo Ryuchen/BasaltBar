@@ -30,6 +30,8 @@ struct Dashboard: View {
   @ObservedObject var c: Console
   let api: API
   @State private var error = ""
+  @StateObject private var modelAction = Submission()
+  @StateObject private var billing = Submission()
   @State private var settings = false
   @State private var pricing = false
   @State private var slotIndex = 0
@@ -88,12 +90,19 @@ struct Dashboard: View {
         Button(c.keychainNotice + " ×") { c.keychainNotice = "" }
           .font(.mi(11)).lineLimit(1).help(c.keychainNotice).foregroundStyle(ember)
       }
-      if !error.isEmpty { Button(error + " ×") { error = "" }.lineLimit(1).foregroundStyle(ember) }
+      if !error.isEmpty {
+        Button(error + " ×") { error = "" }.lineLimit(1).help(error).foregroundStyle(ember)
+      }
       Group {
         if login {
-          Connection(c: c, control: control) { closeLogin() }
+          Connection(c: c, busy: modelAction.running, control: control) { closeLogin() }
         } else if pricing {
-          Pricing(api: api, totals: data["totals"]) { pricing = false }.card()
+          Pricing(
+            totals: data["totals"], busy: billing.running,
+            save: { prices in submitBilling { try await api.updatePricing(prices) } },
+            reset: { submitBilling { try await api.resetTotals() } },
+            dismiss: { pricing = false }
+          ).card()
         } else if c.sample == nil {
           VStack(spacing: 18) {
             Image(systemName: "network").font(.system(size: 36, weight: .light)).foregroundStyle(
@@ -162,11 +171,24 @@ struct Dashboard: View {
       } catch { self.error = error.localizedDescription }
     }
   }
-  func control(_ action: String, _ id: String) {
-    Task {
-      do { _ = try await api.get("v1/" + action, ["model": id]) } catch {
-        self.error = error.localizedDescription
+  func control(_ action: ModelAction) {
+    error = ""
+    modelAction.run {
+      switch action {
+      case .load(let id): try await api.loadModel(id)
+      case .unload(let id): try await api.unloadModel(id)
       }
+    } failed: {
+      error = $0
+    }
+  }
+  func submitBilling(_ work: @escaping @MainActor () async throws -> Void) {
+    error = ""
+    billing.run {
+      try await work()
+      pricing = false
+    } failed: {
+      error = $0
     }
   }
   var dashboard: some View {

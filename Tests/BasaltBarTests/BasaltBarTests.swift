@@ -106,7 +106,7 @@ extension BasaltBarTests {
     defer { prefs.language = previous }
     for language in ["zh", "en"] {
       prefs.language = language
-      let view = Connection(c: console, control: { _, _ in }, dismiss: {})
+      let view = Connection(c: console, busy: false, control: { _ in }, dismiss: {})
         .font(.mi(12, .medium)).frame(width: 436).fixedSize(horizontal: false, vertical: true)
       let host = NSHostingView(rootView: view)
       let size = host.fittingSize
