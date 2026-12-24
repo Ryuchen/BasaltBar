@@ -13,7 +13,12 @@ struct JSON: @unchecked Sendable {
 
 struct Failure: LocalizedError {
   let code: Int
-  var errorDescription: String? { code == 401 ? "需要密钥" : "HTTP \(code)" }
+  var errorDescription: String? { ConnectionState(self).title }
+}
+
+struct ServerError: LocalizedError {
+  let message: String
+  var errorDescription: String? { message }
 }
 
 final class API: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
@@ -69,17 +74,27 @@ final class API: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
       for: request("api/state/stream", nil), delegate: self)
     defer { bytes.task.cancel() }
     try check(response)
-    var lastFrame = ContinuousClock.now - .seconds(1)
-    for try await line in bytes.lines where line.hasPrefix("data:") {
+    try await Self.readEvents(bytes.lines, handle: handle)
+  }
+
+  static func readEvents<Lines: AsyncSequence>(
+    _ lines: Lines, now: () -> ContinuousClock.Instant = { ContinuousClock.now },
+    handle: @MainActor (JSON) -> Void
+  ) async throws where Lines.Element == String {
+    var lastFrame: ContinuousClock.Instant?
+    for try await line in lines where line.hasPrefix("data:") {
       try Task.checkCancellation()
-      let now = ContinuousClock.now
-      if now - lastFrame < .milliseconds(500) { continue }
-      lastFrame = now
+      let time = now()
+      let throttled = lastFrame.map { time - $0 < .milliseconds(500) } ?? false
+      // Errors must bypass the throttle; other throttled frames are skipped unparsed.
+      if throttled && !line.contains("\"error\"") { continue }
       let data = line.dropFirst(5).trimmingCharacters(in: .whitespaces)
       let event = try JSON(JSONSerialization.jsonObject(with: Data(data.utf8)))
       if let message = event["error"]["message"].text.nonempty {
-        throw NSError(domain: "Basalt", code: 1, userInfo: [NSLocalizedDescriptionKey: message])
+        throw ServerError(message: message)
       }
+      if throttled { continue }
+      lastFrame = time
       await handle(event)
     }
   }
@@ -87,18 +102,30 @@ final class API: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
 
 @MainActor final class Console: ObservableObject {
   @Published var snapshot = JSON()
-  @Published var status = "连接中"
-  @Published var endpoint =
-    UserDefaults.standard.string(forKey: "server") ?? "http://127.0.0.1:8080"
+  @Published var state = ConnectionState.connecting
+  @Published var endpoint: String
   @Published var api: API?
   @Published var keychainNotice = ""
   private var key = ""
   var hasKey: Bool { !key.isEmpty }
   var sample: Sample?
   var history: [Double] { snapshot["history"]["tok_s"].series }
-  private var connection: Task<Void, Never>?
+  private(set) var connection: Task<Void, Never>?
+  private let defaults: UserDefaults
+  private let stream: StateStream
+  private let pause: @Sendable (Duration) async throws -> Void
 
-  init(autoConnect: Bool = true) {
+  typealias StateStream = @Sendable (API, @MainActor (JSON) -> Void) async throws -> Void
+
+  init(
+    autoConnect: Bool = true, defaults: UserDefaults = .standard,
+    stream: @escaping StateStream = { try await $0.streamState(handle: $1) },
+    pause: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
+  ) {
+    self.defaults = defaults
+    self.stream = stream
+    self.pause = pause
+    endpoint = defaults.string(forKey: "server") ?? "http://127.0.0.1:8080"
     if autoConnect { connect(using: nil) }
   }
 
@@ -118,17 +145,17 @@ final class API: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
 
   func connect(using supplied: String?, remember: Bool = false) {
     guard let url = Self.address(endpoint) else {
-      status = "地址无效"
+      state = .invalidAddress
       return
     }
-    UserDefaults.standard.set(endpoint, forKey: "server")
+    defaults.set(endpoint, forKey: "server")
     connection?.cancel()
     keychainNotice = ""
     key = supplied ?? ""
     api = API(url, key)
     sample = nil
     snapshot = JSON()
-    status = "连接中"
+    state = .connecting
     connection = Task {
       if supplied == nil {
         do {
@@ -148,7 +175,7 @@ final class API: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
       var delay = 2
       while !Task.isCancelled {
         do {
-          try await client.streamState { data in
+          try await stream(client) { data in
             guard client === self.api else { return }
             self.update(data)
             if needsSave, !data["live"]["state"].text.isEmpty {
@@ -171,9 +198,9 @@ final class API: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
           guard !Task.isCancelled else { return }
           sample = nil
           snapshot = JSON()
-          status = (error as? Failure)?.localizedDescription ?? "离线"
-          if (error as? Failure)?.code == 401 { return }
-          try? await Task.sleep(for: .seconds(delay))
+          state = ConnectionState(error)
+          if state == .unauthorized { return }
+          try? await pause(.seconds(delay))
           delay = min(30, delay * 2)
         }
       }
@@ -196,17 +223,18 @@ final class API: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
     let l = data["live"]
     let t = data["totals"]
     let slots = l["slots"]
+    let phase = EnginePhase(l["state"].text)
     let model = data["models"].list.first { $0["status"]["value"].text == "loaded" }?["id"].text
     let last = data["requests"].list.first { $0["decode_tok_s"].number != nil }
     let s = Sample(
-      model: model ?? data["engine"]["model"].text, state: l["state"].text,
-      speed: (l["state"].text == "generating" ? l["tok_s"].number : nil)
+      model: model ?? data["engine"]["model"].text, state: phase,
+      speed: (phase == .generating ? l["tok_s"].number : nil)
         ?? last?["decode_tok_s"].number,
       prefill: Self.prefillRate(data), active: slots["active"].int,
       total: slots["total"].int, queued: l["queued"].int, requests: t["requests"].int,
       written: t["written"].int)
     sample = s
-    if status != s.label { status = s.label }
+    if state != .connected(phase) { state = .connected(phase) }
     snapshot = data
   }
 

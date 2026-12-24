@@ -51,7 +51,7 @@ final class BasaltBarTests: XCTestCase {
 
   func testMenuReadout() {
     let sample = Sample(
-      model: "Example", state: "generating", speed: 45.61, prefill: 2048,
+      model: "Example", state: .generating, speed: 45.61, prefill: 2048,
       active: 1, total: 2, queued: 0, requests: 1, written: 48)
     XCTAssertEqual(sample.barText, "Prefill 2048 · Decode 45.6 tok/s")
   }

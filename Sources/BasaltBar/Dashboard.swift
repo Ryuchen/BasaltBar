@@ -36,7 +36,7 @@ struct Dashboard: View {
   @State private var details = false
   @State private var enlarged = false
   @State private var dismissedLogin = false
-  var login: Bool { settings || (c.status == "需要密钥" && !dismissedLogin) }
+  var login: Bool { settings || (c.state.requiresKey && !dismissedLogin) }
   var data: JSON { c.snapshot }
   var body: some View {
     VStack(spacing: 11) {
@@ -101,7 +101,11 @@ struct Dashboard: View {
             )
             .frame(width: 78, height: 78).background(.thinMaterial, in: Circle())
             VStack(spacing: 6) {
-              Text(localizedStatus(c.status)).font(.mi(20, .bold))
+              Text(c.state.title).font(.mi(20, .bold))
+              if let detail = c.state.detail {
+                Text(detail).lineLimit(4).multilineTextAlignment(.center).textSelection(.enabled)
+                  .help(detail)
+              }
               Text(c.endpoint).foregroundStyle(.secondary).textSelection(.enabled)
             }
             Button(tr("配置服务器", "Configure server")) { settings = true }.buttonStyle(
@@ -115,7 +119,7 @@ struct Dashboard: View {
       HStack {
         Circle().fill(c.sample == nil ? ember : jade).frame(width: 7).shadow(
           color: jade.opacity(0.4), radius: 3)
-        Text(localizedStatus(c.status))
+        Text(c.state.title)
         Text(c.endpoint).lineLimit(1).truncationMode(.middle).foregroundStyle(.secondary).help(
           c.endpoint)
         Spacer()
@@ -170,10 +174,10 @@ struct Dashboard: View {
       HStack(spacing: 10) {
         Speed(
           title: "Prefill", symbol: "arrow.down.doc.fill", tint: glacier, number: c.sample?.prefill,
-          values: data["history"]["prefill_tok_s_mean"].series, live: c.sample?.state == "reading")
+          values: data["history"]["prefill_tok_s_mean"].series, live: c.sample?.state == .reading)
         Speed(
           title: "Decode", symbol: "waveform", tint: jade, number: c.sample?.speed,
-          values: c.history, live: c.sample?.state == "generating")
+          values: c.history, live: c.sample?.state == .generating)
       }.frame(height: details ? 89 : 118)
       if !details {
         ExpertField(map: data["experts_map"], enlarged: $enlarged).card()
