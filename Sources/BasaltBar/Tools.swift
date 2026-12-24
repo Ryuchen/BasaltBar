@@ -2,7 +2,8 @@ import SwiftUI
 
 struct Connection: View {
   @ObservedObject var c: Console
-  let control: (String, String) -> Void
+  let busy: Bool
+  let control: (ModelAction) -> Void
   let dismiss: () -> Void
   @State private var address = ""
   @State private var key = ""
@@ -168,13 +169,13 @@ struct Connection: View {
         ForEach(models, id: \.name) { model in
           if model["status"]["value"].text == "loaded" {
             Button(role: .destructive) {
-              control("unload", model.name)
+              control(.unload(model.name))
             } label: {
               Label(tr("卸载 ", "Unload ") + model.name, systemImage: "eject")
             }
           } else {
             Button {
-              control("load", model.name)
+              control(.load(model.name))
             } label: {
               Label(tr("加载 ", "Load ") + model.name, systemImage: "arrow.down.circle")
             }
@@ -182,16 +183,19 @@ struct Connection: View {
         }
       } label: {
         HStack(spacing: 5) {
-          Text(tr("切换", "Switch")).font(.mi(12, .semibold))
+          Text(busy ? tr("处理中", "Working") : tr("切换", "Switch")).font(.mi(12, .semibold))
           Image(systemName: "chevron.up.chevron.down").font(.system(size: 10, weight: .semibold))
         }.padding(.horizontal, 12).frame(height: 30).glassControls()
       }.menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
-        .disabled(!sameServer || models.isEmpty)
+        .disabled(busy || !sameServer || models.isEmpty)
         .help(
           !sameServer
             ? tr("请先连接新地址", "Connect to the new server first")
             : models.isEmpty
-              ? tr("服务器未提供模型列表", "No models available") : tr("加载或卸载模型", "Load or unload a model"))
+              ? tr("服务器未提供模型列表", "No models available")
+              : busy
+                ? tr("正在等待服务器完成操作", "Waiting for the server to finish")
+                : tr("加载或卸载模型", "Load or unload a model"))
     }.card()
   }
 
@@ -228,16 +232,13 @@ struct Connection: View {
 }
 
 struct Pricing: View {
-  let api: API
   let totals: JSON
+  let busy: Bool
+  let save: ([String: Double?]) -> Void
+  let reset: () -> Void
   let dismiss: () -> Void
-  @State private var prices = Array(repeating: 0.0, count: 4)
-  @State private var error = ""
-  @State private var reset = false
-  let keys = [
-    "cost_input_per_million", "cost_output_per_million", "cost_cache_write_per_million",
-    "cost_cache_hit_per_million",
-  ]
+  @State private var form = PriceForm()
+  @State private var confirmReset = false
   var body: some View {
     VStack {
       Text(tr("每百万 tokens 价格（美元）", "USD per million tokens")).font(.mi(13, .semibold))
@@ -248,33 +249,23 @@ struct Pricing: View {
             tr("缓存命中", "Cache hit"),
           ][i]
         ) {
-          TextField("", value: $prices[i], format: .number).frame(width: 130)
+          TextField(
+            i < 2 ? "0" : tr("同输入价格", "Same as input"), value: $form.values[i], format: .number
+          ).frame(width: 130)
         }
       }
-      Text(error)
       HStack {
-        Button(tr("重置统计", "Reset stats")) { reset = true }.confirmationDialog(
-          tr("重置服务器累计统计？", "Reset server statistics?"), isPresented: $reset
-        ) {
-          Button(tr("重置", "Reset"), role: .destructive) { post("api/totals-reset", [:]) }
-        }
+        Button(tr("重置统计", "Reset stats")) { confirmReset = true }.disabled(busy)
+          .confirmationDialog(
+            tr("重置服务器累计统计？", "Reset server statistics?"), isPresented: $confirmReset
+          ) {
+            Button(tr("重置", "Reset"), role: .destructive) { reset() }
+          }
         Spacer()
         Button(tr("取消", "Cancel")) { dismiss() }
-        Button(tr("保存", "Save")) {
-          post("api/pricing", Dictionary(uniqueKeysWithValues: zip(keys, prices)))
-        }
-        .disabled(prices.contains { $0 < 0 })
+        Button(busy ? tr("处理中", "Working") : tr("保存", "Save")) { save(form.changes) }
+          .disabled(busy || !form.valid)
       }
-    }.padding(24).frame(width: 360).onAppear {
-      prices = keys.map { totals[$0].number ?? totals[keys[0]].number ?? 0 }
-    }
-  }
-  func post(_ path: String, _ body: [String: Any]) {
-    Task {
-      do {
-        _ = try await api.get(path, body)
-        dismiss()
-      } catch { self.error = error.localizedDescription }
-    }
+    }.padding(24).frame(width: 360).onAppear { form = PriceForm(totals) }
   }
 }
