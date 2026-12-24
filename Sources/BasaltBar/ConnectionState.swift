@@ -2,6 +2,7 @@ import Foundation
 
 enum EnginePhase: Equatable {
   case idle, reading, generating, loading, offline, locked, connecting
+  case starting, unloaded, asleep
   case unknown(String)
 
   init(_ raw: String) {
@@ -13,6 +14,9 @@ enum EnginePhase: Equatable {
     case "offline": self = .offline
     case "locked": self = .locked
     case "connecting": self = .connecting
+    case "starting": self = .starting
+    case "unloaded": self = .unloaded
+    case "asleep": self = .asleep
     default: self = .unknown(raw)
     }
   }
@@ -26,6 +30,9 @@ enum EnginePhase: Equatable {
     case .offline: tr("离线", "Offline")
     case .locked: tr("需要密钥", "API key required")
     case .connecting: tr("连接中", "Connecting")
+    case .starting: tr("启动中", "Starting")
+    case .unloaded: tr("未加载模型", "No model loaded")
+    case .asleep: tr("休眠中", "Asleep")
     case .unknown(let raw): raw
     }
   }
