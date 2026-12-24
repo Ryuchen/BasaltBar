@@ -240,6 +240,9 @@ final class API: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
     }
   }
 
+  // Basalt's own cap: a faster read pairs a whole prompt's tokens with one run's time.
+  private static let maxPrefillRate = 200_000.0
+
   static func prefillRate(_ data: JSON) -> Double? {
     let live = data["live"]
     if live["state"].text == "reading", let speed = live["prefill_tok_s_mean"].number, speed > 0 {
@@ -247,7 +250,9 @@ final class API: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
     }
     for r in data["requests"].list {
       let count = r["prompt_tokens"].int - r["reused"].int
-      if count >= 512, let ms = r["prompt_ms"].number, ms > 0 { return Double(count) * 1000 / ms }
+      guard count >= 512, let ms = r["prompt_ms"].number, ms > 0 else { continue }
+      let speed = Double(count) * 1000 / ms
+      if speed <= maxPrefillRate { return speed }
     }
     return nil
   }
