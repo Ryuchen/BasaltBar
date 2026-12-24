@@ -203,13 +203,12 @@ struct Dashboard: View {
           .minimumScaleFactor(0.75)
         StepControl(count: all.count, index: $slotIndex, label: tr("槽位", "Slot"))
       }
-      let history = data["history"]["slot_tok_s"].list
-      let requests = data["requests"].list
       if all.indices.contains(slotIndex) {
-        let slot = all[slotIndex]
-        let last = requests.first { $0["slot"].int == slot.index }
-        let series = history.indices.contains(slot.index) ? history[slot.index].series : []
-        SlotRow(slot: slot, last: last, series: series, expanded: $details)
+        SlotRow(
+          slot: SlotReading(
+            all[slotIndex], requests: data["requests"].list,
+            history: data["history"]["slot_tok_s"].list),
+          expanded: $details)
       }
     }.font(.mi(12, .medium).monospacedDigit())
   }
@@ -218,7 +217,6 @@ struct Dashboard: View {
 extension String { var nonempty: String? { isEmpty ? nil : self } }
 extension JSON {
   var name: String { self["id"].text }
-  var index: Int { self["id"].int }
 }
 
 struct Speed: View {
