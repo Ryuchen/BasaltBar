@@ -20,10 +20,10 @@ struct Connection: View {
   @Environment(\.colorScheme) var scheme
   private enum Field { case server, secret }
   private var url: URL? { Console.address(address) }
-  private var refused: Bool { c.status == "需要密钥" && c.hasKey && url == Console.address(c.endpoint) }
+  private var refused: Bool { c.state.requiresKey && c.hasKey && url == Console.address(c.endpoint) }
   private var valid: Bool {
     !checking && url != nil
-      && (c.status != "需要密钥" || url != Console.address(c.endpoint)
+      && (!c.state.requiresKey || url != Console.address(c.endpoint)
         || !key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         || (remember && saved && !refused))
   }
@@ -144,7 +144,7 @@ struct Connection: View {
     }
     .onAppear {
       address = c.endpoint
-      focus = c.status == "需要密钥" ? .secret : .server
+      focus = c.state.requiresKey ? .secret : .server
     }
   }
 

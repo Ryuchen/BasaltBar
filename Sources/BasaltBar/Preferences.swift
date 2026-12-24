@@ -30,15 +30,6 @@ import SwiftUI
 
 func tr(_ zh: String, _ en: String) -> String { Preferences.shared.english ? en : zh }
 
-func localizedStatus(_ status: String) -> String {
-  guard Preferences.shared.english else { return status }
-  return [
-    "空闲": "Idle", "预填充": "Prefill", "生成中": "Decoding", "加载中": "Loading",
-    "离线": "Offline", "需要密钥": "API key required", "连接中": "Connecting",
-    "地址无效": "Invalid URL",
-  ][status] ?? status
-}
-
 struct AppearanceSettings: View {
   @Bindable private var prefs = Preferences.shared
   var body: some View {

@@ -1,15 +1,10 @@
 import SwiftUI
 
 struct Sample {
-  let model, state: String
+  let model: String
+  let state: EnginePhase
   let speed, prefill: Double?
   let active, total, queued, requests, written: Int
-  var label: String {
-    [
-      "idle": "空闲", "reading": "预填充", "generating": "生成中", "loading": "加载中",
-      "offline": "离线", "locked": "需要密钥", "connecting": "连接中",
-    ][state] ?? state
-  }
   var prefillText: String { prefill.map { String(format: "%.0f", $0) } ?? "–" }
   var barText: String { "Prefill \(prefillText) · Decode \(rate(speed)) tok/s" }
 }
@@ -86,9 +81,9 @@ struct BarMeter {
       Root(console: console)
     } label: {
       Image(
-        nsImage: BarMeter(sample: console.sample, status: localizedStatus(console.status)).image
+        nsImage: BarMeter(sample: console.sample, status: console.state.title).image
       )
-      .accessibilityLabel(console.sample?.barText ?? "Basalt " + localizedStatus(console.status))
+      .accessibilityLabel(console.sample?.barText ?? "Basalt " + console.state.title)
     }.menuBarExtraStyle(.window)
   }
 }
