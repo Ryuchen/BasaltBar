@@ -8,6 +8,7 @@ struct JSON: @unchecked Sendable {
   var text: String { value as? String ?? "" }
   var number: Double? { (value as? NSNumber)?.doubleValue }
   var int: Int { value as? Int ?? 0 }
+  var integer: Int? { number.flatMap { Int(exactly: $0) } }
   var series: [Double] { list.suffix(60).map { $0.number ?? 0 } }
 }
 
